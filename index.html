@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HENSCANNER</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
+<style>
+/* ===== THEME VARS ===== */
+[data-theme="dark"] {
+  --bg: #080c18;
+  --surface: #0f1623;
+  --surface2: #161f30;
+  --surface3: #1c2840;
+  --border: #1e3358;
+  --border2: #243d6a;
+  --accent: #00d4ff;
+  --accent2: #0099cc;
+  --success: #00e87a;
+  --danger: #ff2d55;
+  --warn: #ffaa00;
+  --text: #e8f0fe;
+  --text-dim: #556888;
+  --text-mid: #8ba5cc;
+  --jnt: #ff6b00;
+  --spx: #e8001e;
+  --anteraja: #9b6eff;
+  --sicepat: #1a8fff;
+  --shadow: rgba(0,0,0,0.5);
+  --grid: rgba(0,212,255,0.025);
+  --scan-glow: rgba(0,212,255,0.3);
+}
+[data-theme="light"] {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --surface2: #f5f8fc;
+  --surface3: #e8eef7;
+  --border: #ccd8e8;
+  --border2: #a8bcd4;
+  --accent: #0088cc;
+  --accent2: #0066aa;
+  --success: #00a855;
+  --danger: #e8002a;
+  --warn: #cc7700;
+  --text: #111827;
+  --text-dim: #8099bb;
+  --text-mid: #4a6080;
+  --jnt: #cc4400;
+  --spx: #cc0018;
+  --anteraja: #6633cc;
+  --sicepat: #0055cc;
+  --shadow: rgba(0,0,0,0.1);
+  --grid: rgba(0,100,200,0.04);
+  --scan-glow: rgba(0,136,204,0.25);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Exo 2', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background 0.3s, color 0.3s;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 36px 36px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ===== LOGIN ===== */
+#login-screen {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg);
+}
+.login-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 44px 38px;
+  width: 100%; max-width: 390px;
+  position: relative; overflow: hidden;
+  box-shadow: 0 24px 60px var(--shadow);
+}
+.login-box::before {
+  content: '';
+  position: absolute; top:0; left:0; right:0; height:3px;
+  background: linear-gradient(90deg, var(--accent), var(--success), var(--accent));
+  background-size: 200%; animation: shimmer 2.5s linear infinite;
+}
+@keyframes shimmer { 0%{background-position:0%} 100%{background-position:200%} }
+
+.logo-big { text-align: center; margin-bottom: 30px; }
+.logo-text {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 2.6rem; font-weight: 700; letter-spacing: 7px;
+  background: linear-gradient(135deg, var(--accent), var(--success));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.logo-sub { font-size: 0.68rem; color: var(--text-dim); letter-spacing: 3.5px; margin-top: 3px; }
+
+.form-group { margin-bottom: 16px; }
+.form-group label {
+  display: block; font-size: 0.7rem; color: var(--text-dim);
+  letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 7px;
+}
+.form-group input {
+  width: 100%; padding: 12px 14px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 9px; color: var(--text);
+  font-family: 'Share Tech Mono', monospace; font-size: 1rem;
+  outline: none; transition: border 0.2s, box-shadow 0.2s;
+}
+.form-group input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--scan-glow);
+}
+.btn-primary {
+  width: 100%; padding: 13px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; border-radius: 9px;
+  color: #fff; font-family: 'Rajdhani', sans-serif;
+  font-size: 1rem; font-weight: 700; letter-spacing: 3px;
+  cursor: pointer; margin-top: 8px; transition: opacity 0.2s, transform 0.1s;
+}
+.btn-primary:hover { opacity: 0.88; }
+.btn-primary:active { transform: scale(0.98); }
+.login-err { color: var(--danger); font-size: 0.8rem; text-align: center; margin-top: 10px; min-height: 20px; }
+
+/* ===== APP ===== */
+#app { display: none; position: relative; z-index: 1; }
+
+/* ===== HEADER ===== */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 54px; position: sticky; top: 0; z-index: 200;
+  box-shadow: 0 2px 16px var(--shadow);
+}
+.logo {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.45rem; font-weight: 700; letter-spacing: 5px;
+  background: linear-gradient(135deg, var(--accent), var(--success));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header-right { display: flex; align-items: center; gap: 8px; }
+.batch-pill {
+  background: rgba(255,170,0,0.15); border: 1px solid var(--warn);
+  color: var(--warn); padding: 3px 9px; border-radius: 20px;
+  font-size: 0.68rem; letter-spacing: 2px; font-weight: 700;
+  display: none;
+}
+.icon-btn {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text-mid); width: 34px; height: 34px;
+  border-radius: 8px; cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-logout {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text-dim); padding: 6px 12px; border-radius: 7px;
+  font-size: 0.72rem; letter-spacing: 2px; cursor: pointer;
+  font-family: 'Exo 2', sans-serif; transition: all 0.2s;
+}
+.btn-logout:hover { border-color: var(--danger); color: var(--danger); }
+
+/* ===== NAV ===== */
+nav {
+  display: flex; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+nav::-webkit-scrollbar { display: none; }
+.nav-btn {
+  flex: 1; min-width: 80px; padding: 12px 10px;
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  color: var(--text-dim); cursor: pointer;
+  font-family: 'Exo 2', sans-serif; font-size: 0.75rem;
+  letter-spacing: 1.5px; font-weight: 600; white-space: nowrap;
+  transition: all 0.2s; text-transform: uppercase;
+}
+.nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ===== PAGES ===== */
+.page { display: none; padding: 16px; max-width: 860px; margin: 0 auto; }
+.page.active { display: block; }
+
+/* ===== SECTION TITLE ===== */
+.sec-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.85rem; font-weight: 600;
+  letter-spacing: 3px; color: var(--text-dim);
+  margin-bottom: 12px; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px;
+}
+.sec-title::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+/* ===== DASHBOARD ===== */
+.dash-date-bar {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.dash-date-bar input[type="date"] {
+  padding: 7px 12px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-family: 'Exo 2', sans-serif; font-size: 0.82rem;
+  outline: none; transition: border 0.2s;
+}
+.dash-date-bar input:focus { border-color: var(--accent); }
+.btn-sm {
+  padding: 7px 14px; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text-mid); font-family: 'Exo 2', sans-serif;
+  font-size: 0.75rem; cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+}
+.btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger-sm {
+  padding: 7px 14px;
+  background: rgba(255,45,85,0.08);
+  border: 1px solid var(--danger); border-radius: 8px;
+  color: var(--danger); font-family: 'Exo 2', sans-serif;
+  font-size: 0.75rem; cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+}
+.btn-danger-sm:hover { background: rgba(255,45,85,0.16); }
+
+.dash-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px; margin-bottom: 20px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, transform 0.15s;
+  cursor: default;
+}
+.stat-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+.stat-card .s-label {
+  font-size: 0.65rem; color: var(--text-dim);
+  letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px;
+}
+.stat-card .s-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.9rem; font-weight: 700; line-height: 1;
+}
+.stat-card .s-dot {
+  position: absolute; top: 12px; right: 12px;
+  width: 7px; height: 7px; border-radius: 50%;
+}
+.c-total .s-val { color: var(--accent); }
+.c-jnt .s-val { color: var(--jnt); } .c-jnt .s-dot { background: var(--jnt); }
+.c-spx .s-val { color: var(--spx); } .c-spx .s-dot { background: var(--spx); }
+.c-anteraja .s-val { color: var(--anteraja); } .c-anteraja .s-dot { background: var(--anteraja); }
+.c-sicepat .s-val { color: var(--sicepat); } .c-sicepat .s-dot { background: var(--sicepat); }
+.c-in .s-val { color: var(--success); }
+.c-out .s-val { color: var(--danger); }
+.c-pending .s-val { color: var(--warn); }
+
+/* ===== PENDING RESI ===== */
+.pending-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+.pending-item {
+  background: var(--surface);
+  border: 1px solid rgba(255,170,0,0.3);
+  border-left: 3px solid var(--warn);
+  border-radius: 8px; padding: 10px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+}
+.pending-resi {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem; color: var(--text); word-break: break-all;
+}
+.pending-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ===== SCANNER ===== */
+.mode-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+.mode-btn {
+  flex: 1; padding: 12px 8px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: transparent; color: var(--text-dim);
+  font-family: 'Exo 2', sans-serif; font-size: 0.82rem;
+  font-weight: 700; letter-spacing: 2.5px; cursor: pointer; transition: all 0.2s;
+}
+.mode-btn.active-in {
+  background: rgba(0,232,122,0.1); border-color: var(--success); color: var(--success);
+}
+.mode-btn.active-out {
+  background: rgba(255,45,85,0.1); border-color: var(--danger); color: var(--danger);
+}
+
+/* Camera viewport */
+.cam-wrapper {
+  background: #000; border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden;
+  margin-bottom: 12px; position: relative;
+}
+/* Fixed 3:1 narrow crop for barcode — tall phones */
+#cam-viewport {
+  position: relative; width: 100%;
+  padding-bottom: 38%; /* wide crop ratio for barcode strip */
+  background: #000; overflow: hidden;
+}
+#cam-viewport video {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 177%; /* crop top/bottom */
+  object-fit: cover;
+}
+#cam-viewport canvas.drawingBuffer {
+  display: none;
+}
+
+/* scan frame overlay */
+.scan-frame {
+  position: absolute; inset: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.scan-frame-inner {
+  position: relative; width: 90%; height: 44%;
+  border: 1.5px solid rgba(0,212,255,0.25);
+}
+/* Darkened areas above/below crop */
+.scan-mask-top, .scan-mask-bot {
+  position: absolute; left: 0; right: 0;
+  background: rgba(0,0,0,0.45); pointer-events: none;
+}
+.scan-mask-top { top: 0; height: 28%; }
+.scan-mask-bot { bottom: 0; height: 28%; }
+.scan-corner {
+  position: absolute; width: 22px; height: 22px;
+  border-color: var(--accent); border-style: solid;
+}
+.scan-corner.tl { top:-1px; left:-1px; border-width: 2px 0 0 2px; }
+.scan-corner.tr { top:-1px; right:-1px; border-width: 2px 2px 0 0; }
+.scan-corner.bl { bottom:-1px; left:-1px; border-width: 0 0 2px 2px; }
+.scan-corner.br { bottom:-1px; right:-1px; border-width: 0 2px 2px 0; }
+.scan-line-anim {
+  position: absolute; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  box-shadow: 0 0 10px var(--accent), 0 0 20px var(--scan-glow);
+  top: 50%; animation: scanY 1.6s ease-in-out infinite;
+}
+@keyframes scanY {
+  0%,100%{top:5%} 50%{top:88%}
+}
+.cam-status-bar {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.65); backdrop-filter: blur(4px);
+  padding: 6px 12px; font-size: 0.68rem;
+  color: var(--accent); letter-spacing: 2px;
+  font-family: 'Exo 2', sans-serif;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.cam-controls {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; padding: 10px;
+  background: var(--surface2); border-top: 1px solid var(--border);
+}
+.btn-cam {
+  padding: 9px 4px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text-mid);
+  font-family: 'Exo 2', sans-serif; font-size: 0.72rem;
+  cursor: pointer; transition: all 0.2s; letter-spacing: 0.5px;
+  text-align: center; font-weight: 600;
+}
+.btn-cam:hover { border-color: var(--accent); color: var(--accent); }
+.btn-cam.cam-active { background: rgba(0,212,255,0.12); border-color: var(--accent); color: var(--accent); }
+.btn-cam.torch-on { background: rgba(255,170,0,0.15); border-color: var(--warn); color: var(--warn); }
+
+/* Flash feedback */
+.flash-bar {
+  border-radius: 10px; padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px; font-weight: 700;
+  font-size: 0.88rem; min-height: 50px;
+  letter-spacing: 0.5px; transition: all 0.25s;
+  opacity: 0; transform: translateY(-4px);
+}
+.flash-bar.show { opacity: 1; transform: translateY(0); }
+.flash-bar.ok { background: rgba(0,232,122,0.1); border: 1px solid var(--success); color: var(--success); }
+.flash-bar.err { background: rgba(255,45,85,0.1); border: 1px solid var(--danger); color: var(--danger); }
+.flash-icon { font-size: 1.4rem; flex-shrink: 0; }
+
+/* Manual input */
+.manual-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.manual-row input {
+  flex: 1; padding: 13px 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 9px; color: var(--text);
+  font-family: 'Share Tech Mono', monospace; font-size: 1.05rem;
+  outline: none; transition: border 0.2s, box-shadow 0.2s;
+}
+.manual-row input:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--scan-glow);
+}
+.btn-scan {
+  padding: 13px 18px; border-radius: 9px; border: none;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-family: 'Rajdhani', sans-serif;
+  font-size: 1rem; font-weight: 700; cursor: pointer;
+  letter-spacing: 2px; transition: opacity 0.2s;
+}
+.btn-scan:hover { opacity: 0.85; }
+.hint-text { font-size: 0.7rem; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 4px; }
+
+/* ===== HISTORY ===== */
+.filter-bar {
+  display: flex; gap: 7px; margin-bottom: 14px;
+  flex-wrap: wrap; align-items: center;
+}
+.filter-bar input[type="date"],
+.filter-bar select {
+  padding: 8px 11px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-family: 'Exo 2', sans-serif;
+  font-size: 0.8rem; outline: none; transition: border 0.2s;
+}
+.filter-bar input:focus, .filter-bar select:focus { border-color: var(--accent); }
+.btn-export {
+  padding: 8px 14px;
+  background: rgba(0,232,122,0.1);
+  border: 1px solid var(--success); border-radius: 8px;
+  color: var(--success); font-family: 'Exo 2', sans-serif;
+  font-size: 0.75rem; cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+  margin-left: auto;
+}
+.btn-export:hover { background: rgba(0,232,122,0.18); }
+.history-count { font-size: 0.72rem; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 10px; }
+
+.tbl-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+th {
+  background: var(--surface2); padding: 10px 12px;
+  text-align: left; color: var(--text-dim);
+  font-weight: 600; letter-spacing: 2px; font-size: 0.68rem;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+td {
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
+  font-family: 'Share Tech Mono', monospace; vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 5px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 1px;
+  font-family: 'Exo 2', sans-serif; white-space: nowrap;
+}
+.badge-jnt { background: rgba(255,107,0,0.15); color: var(--jnt); }
+.badge-spx { background: rgba(232,0,30,0.15); color: var(--spx); }
+.badge-anteraja { background: rgba(155,110,255,0.15); color: var(--anteraja); }
+.badge-sicepat { background: rgba(26,143,255,0.15); color: var(--sicepat); }
+.badge-lainnya { background: rgba(136,160,200,0.15); color: var(--text-mid); }
+.badge-in { background: rgba(0,232,122,0.12); color: var(--success); }
+.badge-out { background: rgba(255,45,85,0.12); color: var(--danger); }
+
+.empty-state {
+  text-align: center; padding: 40px 20px; color: var(--text-dim);
+}
+.empty-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+/* Confirm modal */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 3000;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 28px 28px 24px;
+  max-width: 340px; width: 90%;
+  box-shadow: 0 20px 60px var(--shadow);
+}
+.modal-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.2rem; font-weight: 700;
+  letter-spacing: 3px; color: var(--danger);
+  margin-bottom: 10px;
+}
+.modal-msg { font-size: 0.85rem; color: var(--text-mid); line-height: 1.6; margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 10px; }
+.modal-btns button { flex: 1; padding: 11px; border-radius: 9px; border: none; cursor: pointer; font-family: 'Exo 2', sans-serif; font-size: 0.85rem; font-weight: 700; letter-spacing: 1px; }
+.modal-cancel { background: var(--surface2); color: var(--text-mid); border: 1px solid var(--border) !important; }
+.modal-confirm { background: var(--danger); color: #fff; }
+
+@media(max-width:480px){
+  .dash-grid { grid-template-columns: repeat(2,1fr); }
+  .cam-controls { grid-template-columns: repeat(2,1fr); }
+  .page { padding: 12px; }
+  header { padding: 0 12px; }
+}
+/* ===== IMPORT MASSAL ===== */
+.import-tabs {
+  display: flex; gap: 6px; margin-bottom: 14px;
+}
+.itab {
+  flex: 1; padding: 10px 6px; border-radius: 8px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-dim); font-family: 'Exo 2', sans-serif;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 1px;
+  cursor: pointer; transition: all 0.2s; white-space: nowrap;
+}
+.itab.active {
+  background: rgba(0,212,255,0.1); border-color: var(--accent); color: var(--accent);
+}
+.import-desc {
+  font-size: 0.78rem; color: var(--text-mid); line-height: 1.6;
+  margin-bottom: 10px; letter-spacing: 0.3px;
+}
+.import-textarea {
+  width: 100%; min-height: 160px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text);
+  font-family: 'Share Tech Mono', monospace; font-size: 0.88rem;
+  resize: vertical; outline: none; transition: border 0.2s;
+  line-height: 1.7;
+}
+.import-textarea:focus { border-color: var(--accent); }
+.import-actions {
+  display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end;
+}
+.btn-import-go {
+  padding: 10px 20px; border-radius: 9px; border: none;
+  background: linear-gradient(135deg, var(--success), #00aa55);
+  color: #fff; font-family: 'Rajdhani', sans-serif;
+  font-size: 0.95rem; font-weight: 700; letter-spacing: 2px;
+  cursor: pointer; transition: opacity 0.2s;
+}
+.btn-import-go:hover { opacity: 0.85; }
+.file-drop-zone {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 32px 20px;
+  border: 2px dashed var(--border); border-radius: 12px;
+  background: var(--surface); cursor: pointer;
+  transition: all 0.2s; margin-bottom: 12px;
+}
+.file-drop-zone:hover, .file-drop-zone.drag-over {
+  border-color: var(--accent); background: rgba(0,212,255,0.05);
+}
+.drop-icon { font-size: 2.5rem; margin-bottom: 8px; }
+.drop-text { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.drop-sub { font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; }
+.import-result-box {
+  padding: 14px 16px; border-radius: 10px;
+  font-size: 0.82rem; line-height: 1.8;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.import-ok-line { color: var(--success); }
+.import-skip-line { color: var(--warn); }
+.import-err-line { color: var(--danger); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo-big">
+      <div class="logo-text">HENSCANNER</div>
+      <div class="logo-sub">BARCODE LOGISTICS SYSTEM v2</div>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="inp-user" placeholder="admin" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="inp-pass" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" onclick="doLogin()">MASUK</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="logo">HENSCANNER</div>
+    <div class="header-right">
+      <span class="batch-pill" id="batch-badge">⚡ BATCH</span>
+      <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti Tema">☀</button>
+      <button class="btn-logout" onclick="doLogout()">KELUAR</button>
+    </div>
+  </header>
+  <nav>
+    <button class="nav-btn active" onclick="showPage('dashboard')">DASHBOARD</button>
+    <button class="nav-btn" onclick="showPage('scanner')">SCANNER</button>
+    <button class="nav-btn" onclick="showPage('import')">IMPORT IN</button>
+    <button class="nav-btn" onclick="showPage('history')">RIWAYAT</button>
+    <button class="nav-btn" onclick="showPage('pending')">BELUM OUT</button>
+  </nav>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div class="page active" id="page-dashboard">
+    <div class="dash-date-bar">
+      <input type="date" id="dash-date" onchange="updateDashboard()">
+      <button class="btn-sm" onclick="setDashToday()">HARI INI</button>
+      <button class="btn-sm" onclick="clearDashDate()">SEMUA</button>
+      <button class="btn-danger-sm" onclick="openResetModal()">⟳ RESET DATA</button>
+    </div>
+    <div class="dash-grid">
+      <div class="stat-card c-total">
+        <div class="s-label">Total Scan</div>
+        <div class="s-val" id="d-total">0</div>
+      </div>
+      <div class="stat-card c-in">
+        <div class="s-label">Scan In</div>
+        <div class="s-val" id="d-in">0</div>
+      </div>
+      <div class="stat-card c-out">
+        <div class="s-label">Scan Out</div>
+        <div class="s-val" id="d-out">0</div>
+      </div>
+      <div class="stat-card c-pending">
+        <div class="s-label">Belum Out</div>
+        <div class="s-val" id="d-pending">0</div>
+      </div>
+      <div class="stat-card c-jnt">
+        <div class="s-dot"></div>
+        <div class="s-label">J&amp;T Cargo</div>
+        <div class="s-val" id="d-jnt">0</div>
+      </div>
+      <div class="stat-card c-spx">
+        <div class="s-dot"></div>
+        <div class="s-label">SPX Express</div>
+        <div class="s-val" id="d-spx">0</div>
+      </div>
+      <div class="stat-card c-anteraja">
+        <div class="s-dot"></div>
+        <div class="s-label">Anteraja</div>
+        <div class="s-val" id="d-anteraja">0</div>
+      </div>
+      <div class="stat-card c-sicepat">
+        <div class="s-dot"></div>
+        <div class="s-label">SiCepat</div>
+        <div class="s-val" id="d-sicepat">0</div>
+      </div>
+    </div>
+    <div class="sec-title">Scan Terakhir</div>
+    <div id="dash-recent"></div>
+  </div>
+
+  <!-- ===== SCANNER ===== -->
+  <div class="page" id="page-scanner">
+    <div class="mode-toggle">
+      <button class="mode-btn active-in" id="btn-mode-in" onclick="setMode('in')">▼ SCAN IN</button>
+      <button class="mode-btn" id="btn-mode-out" onclick="setMode('out')">▲ SCAN OUT</button>
+    </div>
+
+    <div class="cam-wrapper">
+      <div id="cam-viewport">
+        <video id="scanner-video" autoplay playsinline muted></video>
+        <div class="scan-mask-top"></div>
+        <div class="scan-mask-bot"></div>
+        <div class="scan-frame">
+          <div class="scan-frame-inner">
+            <div class="scan-corner tl"></div>
+            <div class="scan-corner tr"></div>
+            <div class="scan-corner bl"></div>
+            <div class="scan-corner br"></div>
+            <div class="scan-line-anim" id="scan-line"></div>
+          </div>
+        </div>
+        <div class="cam-status-bar">
+          <span id="cam-status">KAMERA MATI</span>
+          <span id="cam-mode-label" style="color:var(--success)"></span>
+        </div>
+      </div>
+      <div class="cam-controls">
+        <button class="btn-cam" id="btn-cam-toggle" onclick="toggleCamera()">▶ KAMERA</button>
+        <button class="btn-cam" onclick="switchCamera()">⟳ GANTI</button>
+        <button class="btn-cam" id="btn-torch" onclick="toggleTorch()">🔦 FLASH</button>
+        <button class="btn-cam" id="btn-batch" onclick="toggleBatch()">⚡ BATCH</button>
+      </div>
+    </div>
+
+    <div class="flash-bar" id="flash-bar">
+      <span class="flash-icon" id="flash-icon"></span>
+      <div><div id="flash-msg"></div><div id="flash-sub" style="font-size:0.75rem;opacity:0.8;margin-top:2px"></div></div>
+    </div>
+
+    <div class="manual-row">
+      <input type="text" id="manual-input" placeholder="Scan atau ketik nomor resi…" autocomplete="off" spellcheck="false" inputmode="none">
+      <button class="btn-scan" onclick="submitManual()">SCAN</button>
+    </div>
+    <div class="hint-text">💡 Bluetooth Scanner → fokus input → scan langsung otomatis</div>
+  </div>
+
+  <!-- ===== IMPORT MASSAL SCAN IN ===== -->
+  <div class="page" id="page-import">
+    <div class="import-tabs">
+      <button class="itab active" id="itab-paste" onclick="switchImportTab('paste')">📋 PASTE / KETIK</button>
+      <button class="itab" id="itab-excel" onclick="switchImportTab('excel')">📊 UPLOAD EXCEL</button>
+      <button class="itab" id="itab-clip" onclick="switchImportTab('clip')">⚡ CLIPBOARD</button>
+    </div>
+
+    <!-- TAB: PASTE -->
+    <div class="import-panel" id="ipanel-paste">
+      <div class="import-desc">Paste atau ketik nomor resi di bawah — satu resi per baris, atau pisahkan dengan koma / spasi / titik koma.</div>
+      <textarea id="paste-area" class="import-textarea" placeholder="Contoh:&#10;SPXID1234567890&#10;20141234567&#10;1100987654321&#10;00412345678&#10;..."></textarea>
+      <div class="import-actions">
+        <button class="btn-sm" onclick="document.getElementById('paste-area').value=''">BERSIHKAN</button>
+        <button class="btn-import-go" onclick="doImportPaste()">▶ IMPORT SCAN IN</button>
+      </div>
+    </div>
+
+    <!-- TAB: EXCEL -->
+    <div class="import-panel" id="ipanel-excel" style="display:none">
+      <div class="import-desc">Upload file Excel (.xlsx / .xls / .csv). Kolom pertama yang berisi nomor resi akan otomatis dideteksi. Header opsional.</div>
+      <label class="file-drop-zone" id="drop-zone">
+        <div class="drop-icon">📂</div>
+        <div class="drop-text">Drag & drop file Excel di sini</div>
+        <div class="drop-sub">atau klik untuk pilih file</div>
+        <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelFile(this)">
+      </label>
+      <div id="excel-preview" style="display:none">
+        <div class="import-desc" id="excel-preview-count" style="color:var(--success)"></div>
+        <div class="tbl-wrap" style="max-height:200px;overflow-y:auto;margin-bottom:12px">
+          <table><thead><tr><th>#</th><th>NOMOR RESI</th><th>EKSPEDISI</th></tr></thead>
+          <tbody id="excel-preview-tbody"></tbody></table>
+        </div>
+        <div class="import-actions">
+          <button class="btn-sm" onclick="resetExcelUpload()">GANTI FILE</button>
+          <button class="btn-import-go" id="btn-excel-go" onclick="doImportExcel()">▶ IMPORT SCAN IN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: CLIPBOARD -->
+    <div class="import-panel" id="ipanel-clip" style="display:none">
+      <div class="import-desc">Klik tombol di bawah lalu izinkan akses clipboard. Cocok untuk copy-paste dari aplikasi lain secara cepat.</div>
+      <button class="btn-import-go" style="width:100%;margin-bottom:12px" onclick="doImportClipboard()">📋 BACA DARI CLIPBOARD</button>
+      <div id="clip-preview" style="display:none">
+        <div class="import-desc" id="clip-count" style="color:var(--success)"></div>
+        <div class="tbl-wrap" style="max-height:200px;overflow-y:auto;margin-bottom:12px">
+          <table><thead><tr><th>#</th><th>NOMOR RESI</th><th>EKSPEDISI</th></tr></thead>
+          <tbody id="clip-preview-tbody"></tbody></table>
+        </div>
+        <div class="import-actions">
+          <button class="btn-sm" onclick="resetClip()">BERSIHKAN</button>
+          <button class="btn-import-go" id="btn-clip-go" onclick="doImportClipboardConfirm()">▶ IMPORT SCAN IN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HASIL IMPORT -->
+    <div id="import-result" style="display:none;margin-top:14px">
+      <div class="import-result-box" id="import-result-box"></div>
+    </div>
+  </div>
+
+  <!-- ===== HISTORY ===== -->
+  <div class="page" id="page-history">
+    <div class="filter-bar">
+      <input type="date" id="filter-from">
+      <input type="date" id="filter-to">
+      <select id="filter-eksp">
+        <option value="">Semua Ekspedisi</option>
+        <option value="J&T Cargo">J&amp;T Cargo</option>
+        <option value="SPX Express">SPX Express</option>
+        <option value="Anteraja">Anteraja</option>
+        <option value="SiCepat">SiCepat</option>
+        <option value="Lainnya">Lainnya</option>
+      </select>
+      <select id="filter-mode">
+        <option value="">Semua Mode</option>
+        <option value="IN">Scan In</option>
+        <option value="OUT">Scan Out</option>
+      </select>
+      <button class="btn-sm" onclick="applyFilter()">FILTER</button>
+      <button class="btn-sm" onclick="resetFilter()">RESET</button>
+      <button class="btn-export" onclick="exportExcel()">↓ EXCEL</button>
+    </div>
+    <div class="history-count" id="history-count"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>NOMOR RESI</th><th>EKSPEDISI</th><th>MODE</th><th>WAKTU</th></tr></thead>
+        <tbody id="history-tbody"></tbody>
+      </table>
+      <div id="history-empty" class="empty-state" style="display:none">
+        <div class="empty-icon">📦</div><p style="font-size:0.82rem">Belum ada data scan</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PENDING (BELUM OUT) ===== -->
+  <div class="page" id="page-pending">
+    <div class="dash-date-bar" style="margin-bottom:14px">
+      <input type="date" id="pending-date" onchange="renderPending()">
+      <button class="btn-sm" onclick="setPendingToday()">HARI INI</button>
+      <button class="btn-sm" onclick="clearPendingDate()">SEMUA</button>
+      <button class="btn-export" onclick="exportPending()">↓ EXCEL</button>
+    </div>
+    <div class="history-count" id="pending-count"></div>
+    <div class="pending-list" id="pending-list"></div>
+    <div id="pending-empty" class="empty-state" style="display:none">
+      <div class="empty-icon">✅</div><p style="font-size:0.82rem">Semua resi sudah di-scan out!</p>
+    </div>
+  </div>
+</div>
+
+<!-- RESET MODAL -->
+<div class="modal-overlay" id="reset-modal">
+  <div class="modal-box">
+    <div class="modal-title">⚠ RESET DATA</div>
+    <div class="modal-msg">Semua riwayat scan akan dihapus permanen.<br>Tindakan ini tidak dapat dibatalkan.</div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeResetModal()">BATAL</button>
+      <button class="modal-confirm" onclick="confirmReset()">HAPUS SEMUA</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   AUDIO
+============================================================ */
+let audioCtx = null;
+function getAC() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function beepOk() {
+  try {
+    const ac = getAC();
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.connect(g); g.connect(ac.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(2000, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(2400, ac.currentTime + 0.04);
+    g.gain.setValueAtTime(0.28, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.1);
+    osc.start(ac.currentTime); osc.stop(ac.currentTime + 0.12);
+  } catch(e){}
+}
+function beepErr() {
+  try {
+    const ac = getAC();
+    [0, 0.2].forEach(d => {
+      const osc = ac.createOscillator(), g = ac.createGain();
+      osc.connect(g); g.connect(ac.destination);
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, ac.currentTime + d);
+      g.gain.setValueAtTime(0.22, ac.currentTime + d);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d + 0.14);
+      osc.start(ac.currentTime + d); osc.stop(ac.currentTime + d + 0.16);
+    });
+  } catch(e){}
+}
+
+/* ============================================================
+   VIBRATION
+============================================================ */
+const vibOk  = () => navigator.vibrate && navigator.vibrate(60);
+const vibErr = () => navigator.vibrate && navigator.vibrate([70,50,70]);
+
+/* ============================================================
+   THEME
+============================================================ */
+let theme = localStorage.getItem('hens_theme') || 'dark';
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀' : '🌙';
+}
+function toggleTheme() {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('hens_theme', theme);
+  applyTheme();
+}
+applyTheme();
+
+/* ============================================================
+   DATA
+============================================================ */
+let scanData = JSON.parse(localStorage.getItem('hens_data2') || '[]');
+function saveData() { localStorage.setItem('hens_data2', JSON.stringify(scanData)); }
+
+/* ============================================================
+   EKSPEDISI
+============================================================ */
+function detectEksp(resi) {
+  const r = resi.toUpperCase();
+  if (/^(2014|2015|2016)/.test(r)) return 'J&T Cargo';
+  if (/^SPXID/.test(r)) return 'SPX Express';
+  if (/^1100/.test(r)) return 'Anteraja';
+  if (/^004/.test(r)) return 'SiCepat';
+  return 'Lainnya';
+}
+function ekspClass(e) {
+  const m = {'J&T Cargo':'jnt','SPX Express':'spx','Anteraja':'anteraja','SiCepat':'sicepat'};
+  return m[e] || 'lainnya';
+}
+
+/* ============================================================
+   LOGIN
+============================================================ */
+function doLogin() {
+  const u = document.getElementById('inp-user').value.trim();
+  const p = document.getElementById('inp-pass').value;
+  if (u === 'hens' && p === 'henskuy123') {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    setDashToday();
+    setPendingToday();
+    updateDashboard();
+    renderHistory(scanData);
+    renderPending();
+    setTimeout(() => document.getElementById('manual-input').focus(), 200);
+  } else {
+    document.getElementById('login-err').textContent = '✗ Username atau password salah';
+    vibErr();
+    setTimeout(() => document.getElementById('login-err').textContent = '', 2500);
+  }
+}
+function doLogout() {
+  stopCamera();
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('inp-pass').value = '';
+}
+['inp-user','inp-pass'].forEach(id => {
+  document.getElementById(id).addEventListener('keyup', e => { if(e.key==='Enter') doLogin(); });
+});
+
+/* ============================================================
+   NAV
+============================================================ */
+const NAV_LABELS = ['dashboard','scanner','import','history','pending'];
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  document.querySelectorAll('.nav-btn')[NAV_LABELS.indexOf(p)].classList.add('active');
+  if (p === 'history') applyFilter();
+  if (p === 'pending') renderPending();
+  if (p === 'scanner') setTimeout(() => document.getElementById('manual-input').focus(), 100);
+}
+
+/* ============================================================
+   SCANNER MODE
+============================================================ */
+let scanMode = 'in';
+function setMode(m) {
+  scanMode = m;
+  document.getElementById('btn-mode-in').className = 'mode-btn' + (m==='in' ? ' active-in' : '');
+  document.getElementById('btn-mode-out').className = 'mode-btn' + (m==='out' ? ' active-out' : '');
+  document.getElementById('cam-mode-label').textContent = m === 'in' ? '▼ MODE IN' : '▲ MODE OUT';
+  document.getElementById('cam-mode-label').style.color = m === 'in' ? 'var(--success)' : 'var(--danger)';
+}
+
+/* ============================================================
+   FLASH FEEDBACK
+============================================================ */
+let flashTmr = null;
+function showFlash(ok, msg, sub='') {
+  const bar = document.getElementById('flash-bar');
+  bar.className = 'flash-bar show ' + (ok ? 'ok' : 'err');
+  document.getElementById('flash-icon').textContent = ok ? '✓' : '✗';
+  document.getElementById('flash-msg').textContent = msg;
+  document.getElementById('flash-sub').textContent = sub;
+  clearTimeout(flashTmr);
+  flashTmr = setTimeout(() => bar.classList.remove('show'), ok ? 2200 : 3500);
+}
+
+/* ============================================================
+   SCAN LOGIC
+============================================================ */
+let lastResi = '', lastResiTime = 0;
+let batchMode = false;
+
+function toggleBatch() {
+  batchMode = !batchMode;
+  document.getElementById('btn-batch').classList.toggle('cam-active', batchMode);
+  document.getElementById('batch-badge').style.display = batchMode ? 'inline-block' : 'none';
+}
+
+function processScan(raw) {
+  raw = raw.trim().toUpperCase();
+  if (!raw || raw.length < 4) return;
+
+  // camera debounce
+  const now = Date.now();
+  if (raw === lastResi && now - lastResiTime < 1800) return;
+  lastResi = raw; lastResiTime = now;
+
+  const mode = scanMode.toUpperCase();
+
+  // SCAN OUT: resi harus sudah di-scan IN
+  if (mode === 'OUT') {
+    const inEntry = scanData.find(s => s.resi === raw && s.mode === 'IN');
+    if (!inEntry) {
+      beepErr(); vibErr();
+      showFlash(false, `GAGAL! Resi tidak ditemukan di Scan In`, raw);
+      return;
+    }
+    // already out?
+    const alreadyOut = scanData.find(s => s.resi === raw && s.mode === 'OUT');
+    if (alreadyOut) {
+      beepErr(); vibErr();
+      showFlash(false, `DOUBLE OUT! Resi sudah pernah di-scan Out`, `pada ${alreadyOut.time}`);
+      return;
+    }
+  }
+
+  // SCAN IN: anti double
+  if (mode === 'IN') {
+    const dup = scanData.find(s => s.resi === raw && s.mode === 'IN');
+    if (dup) {
+      beepErr(); vibErr();
+      showFlash(false, `DOUBLE IN! Resi sudah pernah di-scan In`, `pada ${dup.time}`);
+      return;
+    }
+  }
+
+  const eksp = detectEksp(raw);
+  const entry = {
+    id: Date.now() + Math.random(),
+    resi: raw, eksp,
+    mode,
+    time: new Date().toLocaleString('id-ID'),
+    ts: Date.now()
+  };
+  scanData.unshift(entry);
+  saveData();
+
+  beepOk(); vibOk();
+  showFlash(true, `[${mode}] ${raw}`, eksp);
+  updateDashboard();
+  if (currentPage === 'history') applyFilter();
+  if (currentPage === 'pending') renderPending();
+
+  document.getElementById('manual-input').value = '';
+  document.getElementById('manual-input').focus();
+}
+
+// Manual & Bluetooth
+let currentPage = 'dashboard';
+document.getElementById('manual-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    processScan(document.getElementById('manual-input').value);
+  }
+});
+
+// Bluetooth scanner auto-submit (sends chars fast then Enter, or just chars)
+let btTimer = null;
+document.getElementById('manual-input').addEventListener('input', () => {
+  clearTimeout(btTimer);
+  btTimer = setTimeout(() => {
+    const v = document.getElementById('manual-input').value.trim();
+    if (v.length >= 6) processScan(v);
+  }, 100);
+});
+
+function submitManual() { processScan(document.getElementById('manual-input').value); }
+
+/* ============================================================
+   CAMERA + THERMAL BARCODE ENGINE
+   Khusus dioptimasi untuk barcode thermal printer:
+   - Bar lebih tebal & jarak antar bar lebih lebar
+   - Kontras sering rendah / abu-abu
+   - Kertas mengkilap bisa refleksi cahaya
+   Strategy:
+   1. Ambil frame resolusi tinggi dari video
+   2. Crop zona barcode (strip tengah)
+   3. Multi-pass preprocessing: contrast stretch, adaptive
+      threshold (Otsu), sharpening, invert check
+   4. Multi-scale: coba ukuran asli + downscale 0.5x
+      (thermal barcode sering terlalu besar di frame)
+   5. Kirim ke ZXing decoder (lebih akurat dari Quagga
+      untuk barcode thermal dengan bar lebar)
+   6. Konfirmasi 2 reads konsisten sebelum trigger
+============================================================ */
+let cameraOn = false;
+let facingMode = 'environment';
+let mediaStream = null;
+let torchOn = false;
+let torchTrack = null;
+let scanLoopId = null;
+
+// Offscreen canvas pool
+const _cvs  = document.createElement('canvas');  // full crop
+const _ctx  = _cvs.getContext('2d', { willReadFrequently: true });
+const _cvs2 = document.createElement('canvas');  // scaled
+const _ctx2 = _cvs2.getContext('2d', { willReadFrequently: true });
+
+// ZXing reader — configured for 1D barcodes
+let zxingReader = null;
+function getZXing() {
+  if (zxingReader) return zxingReader;
+  try {
+    const hints = new Map();
+    const fmts = [
+      ZXing.BarcodeFormat.CODE_128,
+      ZXing.BarcodeFormat.CODE_39,
+      ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8,
+      ZXing.BarcodeFormat.ITF,
+      ZXing.BarcodeFormat.CODABAR,
+    ];
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, fmts);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    // For thermal: assume bar width can be wide
+    zxingReader = new ZXing.MultiFormatReader();
+    zxingReader.setHints(hints);
+  } catch(e) {
+    // fallback no hints
+    zxingReader = new ZXing.MultiFormatReader();
+  }
+  return zxingReader;
+}
+
+async function toggleCamera() {
+  if (cameraOn) { stopCamera(); return; }
+  await startCamera();
+}
+
+async function startCamera() {
+  try {
+    document.getElementById('cam-status').textContent = 'MEMUAT KAMERA…';
+    // Request high resolution — critical for thermal barcode readability
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode,
+        width:  { ideal: 1920, min: 1280 },
+        height: { ideal: 1080, min: 720  },
+        frameRate: { ideal: 30 },
+        // Auto-focus continuous helps with thermal paper
+        focusMode: { ideal: 'continuous' }
+      }
+    });
+    const video = document.getElementById('scanner-video');
+    video.srcObject = mediaStream;
+    await video.play();
+    torchTrack = mediaStream.getVideoTracks()[0];
+
+    // Try to apply optimal camera settings for thermal paper
+    try {
+      await torchTrack.applyConstraints({ advanced: [{
+        exposureMode: 'continuous',
+        whiteBalanceMode: 'continuous',
+        focusMode: 'continuous'
+      }]});
+    } catch(e) {}
+
+    cameraOn = true;
+    document.getElementById('btn-cam-toggle').classList.add('cam-active');
+    document.getElementById('btn-cam-toggle').textContent = '■ MATI';
+    document.getElementById('cam-status').textContent = '● AKTIF — ARAHKAN BARCODE KE GARIS';
+    startScanLoop();
+  } catch(e) {
+    document.getElementById('cam-status').textContent = 'AKSES KAMERA DITOLAK';
+    showFlash(false, 'Izin kamera dibutuhkan. Aktifkan di browser.');
+  }
+}
+
+function stopCamera() {
+  if (scanLoopId) { cancelAnimationFrame(scanLoopId); scanLoopId = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  torchTrack = null; torchOn = false; cameraOn = false;
+  document.getElementById('btn-cam-toggle').classList.remove('cam-active');
+  document.getElementById('btn-cam-toggle').textContent = '▶ KAMERA';
+  document.getElementById('btn-torch').classList.remove('torch-on');
+  document.getElementById('cam-status').textContent = 'KAMERA MATI';
+}
+
+async function switchCamera() {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  if (cameraOn) { stopCamera(); await startCamera(); }
+}
+
+async function toggleTorch() {
+  if (!torchTrack) { showFlash(false, 'Aktifkan kamera terlebih dahulu'); return; }
+  try {
+    torchOn = !torchOn;
+    await torchTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+    document.getElementById('btn-torch').classList.toggle('torch-on', torchOn);
+  } catch(e) {
+    showFlash(false, 'Flash tidak didukung perangkat ini');
+    torchOn = false;
+  }
+}
+
+/* ---- THERMAL PREPROCESSING ---- */
+
+/**
+ * Otsu's thresholding — finds optimal binarization threshold
+ * Works well on thermal paper (bimodal histogram: dark bars / light gaps)
+ */
+function otsuThreshold(data, w, h) {
+  const hist = new Int32Array(256);
+  const len = w * h;
+  for (let i = 0; i < len; i++) hist[data[i * 4]]++;
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0, wB = 0, max = 0, thresh = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (!wB) continue;
+    const wF = len - wB;
+    if (!wF) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) ** 2;
+    if (between > max) { max = between; thresh = t; }
+  }
+  return thresh;
+}
+
+/**
+ * Stretch contrast to full 0-255 range.
+ * Thermal barcodes often have low contrast (gray bars on off-white paper).
+ */
+function stretchContrast(data, len) {
+  let mn = 255, mx = 0;
+  for (let i = 0; i < len; i += 4) {
+    const v = (data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114) | 0;
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+  }
+  const range = mx - mn || 1;
+  const scale = 255 / range;
+  for (let i = 0; i < len; i += 4) {
+    const v = Math.min(255, ((data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114) - mn) * scale) | 0;
+    data[i] = data[i+1] = data[i+2] = v;
+  }
+}
+
+/**
+ * Sharpen — unsharp mask 3x3, helps with slightly blurry thermal prints
+ */
+function sharpen(data, w, h) {
+  const copy = new Uint8ClampedArray(data);
+  // kernel: center=5, cross=-1
+  for (let y = 1; y < h-1; y++) {
+    for (let x = 1; x < w-1; x++) {
+      const i = (y*w+x)*4;
+      const v = (
+        5  * copy[i] -
+        1  * copy[((y-1)*w+x)*4] -
+        1  * copy[((y+1)*w+x)*4] -
+        1  * copy[(y*w+x-1)*4] -
+        1  * copy[(y*w+x+1)*4]
+      );
+      data[i] = data[i+1] = data[i+2] = Math.max(0, Math.min(255, v));
+    }
+  }
+}
+
+/**
+ * Binarize with given threshold + optional invert
+ */
+function binarize(data, len, thresh, invert) {
+  for (let i = 0; i < len; i += 4) {
+    const v = data[i] > thresh ? 255 : 0;
+    const out = invert ? 255 - v : v;
+    data[i] = data[i+1] = data[i+2] = out;
+    data[i+3] = 255;
+  }
+}
+
+/* ---- ZXING DECODE ATTEMPT ---- */
+function tryDecode(canvas) {
+  try {
+    const lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+    const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+    const result = getZXing().decode(bmp);
+    return result && result.getText ? result.getText() : null;
+  } catch(e) { return null; }
+}
+
+/* ---- SCAN LOOP — FAST SINGLE PASS ---- */
+/*
+  Optimasi kecepatan untuk thermal barcode:
+  - Hapus syarat 2x konfirmasi → 1x langsung proses
+  - Interval diperpendek: 40ms (~25fps) — di atas itu overkill
+  - 5 pass tetap dijalankan tapi BERHENTI di pass pertama yang berhasil (short-circuit)
+  - Debounce tetap ada di processScan (1.8 detik per resi unik)
+  - sharpen dihapus dari hot path (lambat, tidak signifikan di ZXing)
+  - Gunakan OffscreenCanvas jika tersedia (lebih cepat di thread utama)
+*/
+const recentCodes = [];
+let lastFrameTime = 0;
+const FRAME_MS = 40; // 25fps decode
+
+function startScanLoop() {
+  const video = document.getElementById('scanner-video');
+
+  function loop(now) {
+    if (!cameraOn) return;
+    scanLoopId = requestAnimationFrame(loop);
+    if (now - lastFrameTime < FRAME_MS) return;
+    lastFrameTime = now;
+    if (video.readyState < 2 || video.videoWidth === 0) return;
+
+    const vw = video.videoWidth, vh = video.videoHeight;
+    // Crop: tengah 40% tinggi, 92% lebar — sesuai scan frame UI
+    const cropX = Math.floor(vw * 0.04), cropW = Math.floor(vw * 0.92);
+    const cropY = Math.floor(vh * 0.30), cropH = Math.floor(vh * 0.40);
+
+    const code = decodeFromVideo(video, cropX, cropY, cropW, cropH);
+    if (!code) return;
+
+    // Single confirmation — langsung proses (debounce ada di processScan)
+    processScan(code);
+  }
+
+  scanLoopId = requestAnimationFrame(loop);
+}
+
+function decodeFromVideo(video, cx, cy, cw, ch) {
+  // Pass 1: ukuran penuh, preprocessing normal
+  _cvs.width = cw; _cvs.height = ch;
+  _ctx.drawImage(video, cx, cy, cw, ch, 0, 0, cw, ch);
+  preprocessFast(_ctx, cw, ch, false);
+  let r = tryDecode(_cvs); if (r) return r;
+
+  // Pass 2: inverted (thermal terang di atas gelap)
+  _ctx.drawImage(video, cx, cy, cw, ch, 0, 0, cw, ch);
+  preprocessFast(_ctx, cw, ch, true);
+  r = tryDecode(_cvs); if (r) return r;
+
+  // Pass 3: 55% scale (barcode terlalu besar di frame)
+  const sw3 = Math.floor(cw * 0.55), sh3 = Math.floor(ch * 0.55);
+  _cvs2.width = sw3; _cvs2.height = sh3;
+  _ctx2.drawImage(video, cx, cy, cw, ch, 0, 0, sw3, sh3);
+  preprocessFast(_ctx2, sw3, sh3, false);
+  r = tryDecode(_cvs2); if (r) return r;
+
+  // Pass 4: 55% inverted
+  _ctx2.drawImage(video, cx, cy, cw, ch, 0, 0, sw3, sh3);
+  preprocessFast(_ctx2, sw3, sh3, true);
+  r = tryDecode(_cvs2); if (r) return r;
+
+  // Pass 5: raw tanpa preprocessing (kontras sudah bagus)
+  _ctx.drawImage(video, cx, cy, cw, ch, 0, 0, cw, ch);
+  r = tryDecode(_cvs); return r;
+}
+
+// Versi ringan tanpa sharpen untuk hot path
+function preprocessFast(ctx, w, h, invert) {
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data, len = d.length;
+  stretchContrast(d, len);
+  const thresh = otsuThreshold(d, w, h);
+  binarize(d, len, thresh, invert);
+  ctx.putImageData(imgData, 0, 0);
+}
+
+/* ============================================================
+   IMPORT MASSAL SCAN IN
+============================================================ */
+let excelResiList = [];
+let clipResiList  = [];
+
+function switchImportTab(tab) {
+  ['paste','excel','clip'].forEach(t => {
+    document.getElementById('itab-' + t).classList.toggle('active', t === tab);
+    document.getElementById('ipanel-' + t).style.display = t === tab ? '' : 'none';
+  });
+  document.getElementById('import-result').style.display = 'none';
+}
+
+/* ---- Parse resi dari text bebas ---- */
+function parseResiText(raw) {
+  // Split by newline, comma, semicolon, tab, multiple spaces
+  const tokens = raw.split(/[\n\r,;\t]+/).map(s => s.trim()).filter(s => s.length >= 4);
+  // Deduplicate while preserving order
+  const seen = new Set(), result = [];
+  for (const t of tokens) {
+    const upper = t.toUpperCase();
+    if (!seen.has(upper)) { seen.add(upper); result.push(upper); }
+  }
+  return result;
+}
+
+/* ---- Batch import engine ---- */
+function batchImportIn(resiList) {
+  const ok = [], skip = [], dup = [];
+
+  for (const resi of resiList) {
+    if (!resi || resi.length < 4) continue;
+    const alreadyIn = scanData.find(s => s.resi === resi && s.mode === 'IN');
+    if (alreadyIn) { dup.push(resi); continue; }
+    const eksp = detectEksp(resi);
+    scanData.unshift({
+      id: Date.now() + Math.random(),
+      resi, eksp, mode: 'IN',
+      time: new Date().toLocaleString('id-ID'),
+      ts: Date.now()
+    });
+    ok.push(resi);
+  }
+
+  if (ok.length) { saveData(); updateDashboard(); }
+
+  // Render result
+  const box = document.getElementById('import-result-box');
+  let html = `<div style="font-weight:700;margin-bottom:8px;font-size:0.9rem">
+    HASIL IMPORT — ${ok.length + dup.length + skip.length} resi diproses
+  </div>`;
+  if (ok.length)  html += `<div class="import-ok-line">✓ ${ok.length} resi berhasil di-import sebagai Scan In</div>`;
+  if (dup.length) html += `<div class="import-skip-line">⚠ ${dup.length} resi dilewati (sudah pernah Scan In):<br><span style="font-family:monospace;font-size:0.78rem">${dup.slice(0,10).join(', ')}${dup.length>10?' …':''}</span></div>`;
+  document.getElementById('import-result').style.display = 'block';
+  box.innerHTML = html;
+
+  beepOk(); vibOk();
+  return ok.length;
+}
+
+/* -- Tab: Paste -- */
+function doImportPaste() {
+  const raw = document.getElementById('paste-area').value;
+  const list = parseResiText(raw);
+  if (!list.length) { showFlash(false, 'Tidak ada nomor resi yang valid ditemukan'); return; }
+  const n = batchImportIn(list);
+  if (n) {
+    showFlash(true, `${n} resi berhasil diimport sebagai Scan In`);
+    document.getElementById('paste-area').value = '';
+  }
+}
+
+/* -- Tab: Excel -- */
+function handleExcelFile(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Cari kolom yang berisi resi (coba deteksi otomatis)
+      // Strategi: ambil semua sel dari baris pertama yang bukan header
+      // atau cari kolom dengan pattern resi paling banyak
+      const allTokens = [];
+      for (const row of rows) {
+        for (const cell of row) {
+          const v = String(cell).trim().toUpperCase();
+          if (v.length >= 6 && /^[A-Z0-9]/.test(v)) allTokens.push(v);
+        }
+      }
+      const list = [...new Set(allTokens)].filter(v => v.length >= 6);
+      excelResiList = list;
+
+      document.getElementById('excel-preview').style.display = 'block';
+      document.getElementById('excel-preview-count').textContent =
+        `✓ ${list.length} nomor resi terdeteksi dari file "${file.name}"`;
+      document.getElementById('excel-preview-tbody').innerHTML =
+        list.slice(0, 20).map((r, i) =>
+          `<tr><td style="color:var(--text-dim)">${i+1}</td><td>${r}</td>
+           <td><span class="badge badge-${ekspClass(detectEksp(r))}">${detectEksp(r)}</span></td></tr>`
+        ).join('') + (list.length > 20 ? `<tr><td colspan="3" style="color:var(--text-dim);text-align:center">… dan ${list.length-20} resi lainnya</td></tr>` : '');
+    } catch(err) {
+      showFlash(false, 'Gagal membaca file. Pastikan format .xlsx/.xls/.csv');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function doImportExcel() {
+  if (!excelResiList.length) return;
+  const n = batchImportIn(excelResiList);
+  if (n) showFlash(true, `${n} resi dari Excel berhasil diimport`);
+  resetExcelUpload();
+}
+function resetExcelUpload() {
+  excelResiList = [];
+  document.getElementById('excel-file').value = '';
+  document.getElementById('excel-preview').style.display = 'none';
+}
+
+/* -- Tab: Clipboard -- */
+async function doImportClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) { showFlash(false, 'Clipboard kosong'); return; }
+    const list = parseResiText(text);
+    clipResiList = list;
+    document.getElementById('clip-preview').style.display = 'block';
+    document.getElementById('clip-count').textContent =
+      `✓ ${list.length} nomor resi terdeteksi dari clipboard`;
+    document.getElementById('clip-preview-tbody').innerHTML =
+      list.slice(0, 20).map((r, i) =>
+        `<tr><td style="color:var(--text-dim)">${i+1}</td><td>${r}</td>
+         <td><span class="badge badge-${ekspClass(detectEksp(r))}">${detectEksp(r)}</span></td></tr>`
+      ).join('') + (list.length > 20 ? `<tr><td colspan="3" style="color:var(--text-dim);text-align:center">… dan ${list.length-20} resi lainnya</td></tr>` : '');
+  } catch(e) {
+    showFlash(false, 'Akses clipboard ditolak. Izinkan di browser lalu coba lagi.');
+  }
+}
+function doImportClipboardConfirm() {
+  if (!clipResiList.length) return;
+  const n = batchImportIn(clipResiList);
+  if (n) showFlash(true, `${n} resi dari clipboard berhasil diimport`);
+  resetClip();
+}
+function resetClip() {
+  clipResiList = [];
+  document.getElementById('clip-preview').style.display = 'none';
+}
+
+// Drag & drop Excel
+document.addEventListener('DOMContentLoaded', () => {
+  const zone = document.getElementById('drop-zone');
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      const input = document.getElementById('excel-file');
+      const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
+      handleExcelFile(input);
+    }
+  });
+  zone.addEventListener('click', () => document.getElementById('excel-file').click());
+});
+
+/* ============================================================
+   DASHBOARD
+============================================================ */
+function setDashToday() {
+  document.getElementById('dash-date').value = new Date().toISOString().split('T')[0];
+  updateDashboard();
+}
+function clearDashDate() {
+  document.getElementById('dash-date').value = '';
+  updateDashboard();
+}
+
+function filterByDate(data, dateVal) {
+  if (!dateVal) return data;
+  return data.filter(s => new Date(s.ts).toISOString().split('T')[0] === dateVal);
+}
+
+function updateDashboard() {
+  const dateVal = document.getElementById('dash-date').value;
+  const d = filterByDate(scanData, dateVal);
+
+  const inD  = d.filter(s => s.mode === 'IN');
+  const outD = d.filter(s => s.mode === 'OUT');
+
+  // Pending = resi that have IN but no OUT (within same date filter)
+  const inResis  = new Set(inD.map(s => s.resi));
+  const outResis = new Set(outD.map(s => s.resi));
+  const pending  = [...inResis].filter(r => !outResis.has(r)).length;
+
+  document.getElementById('d-total').textContent = d.length;
+  document.getElementById('d-in').textContent = inD.length;
+  document.getElementById('d-out').textContent = outD.length;
+  document.getElementById('d-pending').textContent = pending;
+  document.getElementById('d-jnt').textContent = d.filter(s=>s.eksp==='J&T Cargo').length;
+  document.getElementById('d-spx').textContent = d.filter(s=>s.eksp==='SPX Express').length;
+  document.getElementById('d-anteraja').textContent = d.filter(s=>s.eksp==='Anteraja').length;
+  document.getElementById('d-sicepat').textContent = d.filter(s=>s.eksp==='SiCepat').length;
+
+  const recent = d.slice(0, 10);
+  const el = document.getElementById('dash-recent');
+  if (!recent.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><p style="font-size:0.82rem">Belum ada data pada periode ini</p></div>';
+    return;
+  }
+  el.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>RESI</th><th>EKSPEDISI</th><th>MODE</th><th>WAKTU</th></tr></thead>
+    <tbody>${recent.map(s=>`<tr>
+      <td style="font-size:0.9rem">${s.resi}</td>
+      <td><span class="badge badge-${ekspClass(s.eksp)}">${s.eksp}</span></td>
+      <td><span class="badge badge-${s.mode.toLowerCase()}">${s.mode}</span></td>
+      <td style="color:var(--text-dim);font-size:0.72rem">${s.time}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+/* ============================================================
+   HISTORY
+============================================================ */
+let filteredData = [];
+function applyFilter() {
+  const from = document.getElementById('filter-from').value;
+  const to   = document.getElementById('filter-to').value;
+  const eksp = document.getElementById('filter-eksp').value;
+  const mode = document.getElementById('filter-mode').value;
+  filteredData = scanData.filter(s => {
+    const ds = new Date(s.ts).toISOString().split('T')[0];
+    if (from && ds < from) return false;
+    if (to   && ds > to)   return false;
+    if (eksp && s.eksp !== eksp) return false;
+    if (mode && s.mode !== mode) return false;
+    return true;
+  });
+  renderHistory(filteredData);
+}
+function resetFilter() {
+  ['filter-from','filter-to','filter-eksp','filter-mode'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = '';
+  });
+  filteredData = [...scanData];
+  renderHistory(filteredData);
+}
+function renderHistory(data) {
+  const tbody  = document.getElementById('history-tbody');
+  const empty  = document.getElementById('history-empty');
+  const count  = document.getElementById('history-count');
+  count.textContent = `Menampilkan ${data.length} dari ${scanData.length} total data`;
+  if (!data.length) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = data.map((s,i)=>`<tr>
+    <td style="color:var(--text-dim)">${i+1}</td>
+    <td>${s.resi}</td>
+    <td><span class="badge badge-${ekspClass(s.eksp)}">${s.eksp}</span></td>
+    <td><span class="badge badge-${s.mode.toLowerCase()}">${s.mode}</span></td>
+    <td style="color:var(--text-dim);font-size:0.72rem">${s.time}</td>
+  </tr>`).join('');
+}
+
+/* ============================================================
+   PENDING (BELUM OUT)
+============================================================ */
+function setPendingToday() {
+  document.getElementById('pending-date').value = new Date().toISOString().split('T')[0];
+  renderPending();
+}
+function clearPendingDate() {
+  document.getElementById('pending-date').value = '';
+  renderPending();
+}
+function renderPending() {
+  const dateVal = document.getElementById('pending-date').value;
+  const d = filterByDate(scanData, dateVal);
+  const inResis  = new Map(); // resi -> entry
+  const outResis = new Set();
+  d.forEach(s => {
+    if (s.mode === 'IN' && !inResis.has(s.resi)) inResis.set(s.resi, s);
+    if (s.mode === 'OUT') outResis.add(s.resi);
+  });
+  const pending = [...inResis.values()].filter(s => !outResis.has(s.resi));
+  const list  = document.getElementById('pending-list');
+  const empty = document.getElementById('pending-empty');
+  const count = document.getElementById('pending-count');
+  count.textContent = `${pending.length} resi belum di-scan Out`;
+  if (!pending.length) { list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  list.innerHTML = pending.map(s=>`
+    <div class="pending-item">
+      <div class="pending-resi">${s.resi}</div>
+      <div class="pending-meta">
+        <span class="badge badge-${ekspClass(s.eksp)}">${s.eksp}</span>
+        <span style="font-size:0.7rem;color:var(--text-dim)">${s.time}</span>
+      </div>
+    </div>`).join('');
+}
+function exportPending() {
+  const dateVal = document.getElementById('pending-date').value;
+  const d = filterByDate(scanData, dateVal);
+  const inResis  = new Map();
+  const outResis = new Set();
+  d.forEach(s => {
+    if (s.mode === 'IN' && !inResis.has(s.resi)) inResis.set(s.resi, s);
+    if (s.mode === 'OUT') outResis.add(s.resi);
+  });
+  const pending = [...inResis.values()].filter(s => !outResis.has(s.resi));
+  if (!pending.length) { showFlash(false,'Tidak ada data pending'); return; }
+  const ws = XLSX.utils.json_to_sheet(pending.map((s,i)=>({
+    'No': i+1, 'Nomor Resi': s.resi, 'Ekspedisi': s.eksp, 'Scan In': s.time, 'Status': 'BELUM OUT'
+  })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Belum Out');
+  XLSX.writeFile(wb, `HENSCANNER_PENDING_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+/* ============================================================
+   EXPORT EXCEL
+============================================================ */
+function exportExcel() {
+  const data = filteredData.length ? filteredData : scanData;
+  if (!data.length) { showFlash(false,'Tidak ada data'); return; }
+  const ws = XLSX.utils.json_to_sheet(data.map((s,i)=>({
+    'No': i+1, 'Nomor Resi': s.resi, 'Ekspedisi': s.eksp,
+    'Mode': s.mode, 'Waktu': s.time
+  })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Data Scan');
+  XLSX.writeFile(wb, `HENSCANNER_${new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')}.xlsx`);
+}
+
+/* ============================================================
+   RESET
+============================================================ */
+function openResetModal() { document.getElementById('reset-modal').classList.add('open'); }
+function closeResetModal() { document.getElementById('reset-modal').classList.remove('open'); }
+function confirmReset() {
+  scanData = [];
+  saveData();
+  closeResetModal();
+  updateDashboard();
+  filteredData = [];
+  renderHistory([]);
+  renderPending();
+  showFlash(true, 'Data berhasil direset');
+}
+document.getElementById('reset-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('reset-modal')) closeResetModal();
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+filteredData = [...scanData];
+// Override currentPage tracking in showPage
+const _origShow = showPage;
+window.showPage = function(p) {
+  currentPage = p;
+  _origShow(p);
+};
+</script>
+</body>
+</html>
